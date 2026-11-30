@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api, fmtDate } from "../../api";
 import { useAuth } from "../../auth";
 import { Alert, Badge, Button, Card, Empty, Input, Spinner } from "../../components/ui";
+import { adminPath } from "../../config";
 
 const RISK = {
   High: ["red", "▲ Tinggi"],
@@ -146,7 +147,7 @@ export default function Users() {
                   <td className="px-3 py-2.5 text-right tabular">{r.monitored_inputs}</td>
                   <td className="px-3 py-2.5 text-right tabular">
                     {r.attempts > 0 ? (
-                      <Link className="font-semibold text-amber-800 hover:underline" to={`/admin/logs?user=${encodeURIComponent(r.email)}`}>
+                      <Link className="font-semibold text-amber-800 hover:underline" to={adminPath(`logs?user=${encodeURIComponent(r.email)}`)}>
                         {r.attempts}
                       </Link>
                     ) : (
@@ -208,7 +209,7 @@ export default function Users() {
                     <td className="px-3.5 py-2.5 text-xs text-stone-600">{a.last_seen ? fmtDate(a.last_seen) : "–"}</td>
                     <td className="px-3.5 py-2.5 text-right">
                       <Link
-                        to={`/admin/logs?ip=${encodeURIComponent(a.ip)}`}
+                        to={adminPath(`logs?ip=${encodeURIComponent(a.ip)}`)}
                         className="text-xs font-semibold text-amber-800 hover:underline"
                       >
                         Lihat log →

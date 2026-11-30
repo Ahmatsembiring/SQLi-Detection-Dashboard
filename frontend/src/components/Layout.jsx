@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
+import { ADMIN_BASE } from "../config";
 import WelcomeCoffeeModal from "./WelcomeCoffeeModal";
 
 const navCls = ({ isActive }) =>
@@ -66,7 +67,7 @@ export default function Layout() {
                 <NavLink to="/orders" className={navCls}>Pesanan</NavLink>
               </>
             )}
-            {user?.role === "admin" && <NavLink to="/admin" className={navCls}>Dashboard Keamanan</NavLink>}
+            {user?.role === "admin" && <NavLink to={ADMIN_BASE} className={navCls}>Dashboard Keamanan</NavLink>}
             {user ? (
               <NavLink
                 to="/profile"
@@ -133,7 +134,7 @@ export default function Layout() {
                 </>
               )}
               {user?.role === "admin" && (
-                <NavLink to="/admin" onClick={close} className={mobileNavCls}>Dashboard Keamanan</NavLink>
+                <NavLink to={ADMIN_BASE} onClick={close} className={mobileNavCls}>Dashboard Keamanan</NavLink>
               )}
               {user ? (
                 <NavLink to="/profile" onClick={close} className={mobileNavCls}>

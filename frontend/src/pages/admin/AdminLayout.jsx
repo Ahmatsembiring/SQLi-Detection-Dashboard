@@ -2,20 +2,21 @@ import { useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../auth";
 import { SeverityBadge } from "../../components/ui";
+import { ADMIN_BASE, adminPath } from "../../config";
 import { useMonitorSocket } from "../../useMonitorSocket";
 
 const SOC_LINKS = [
-  ["/admin", "Dashboard SOC", "◉", true],
-  ["/admin/owasp-lab", "Lab OWASP", "⛨", false],
-  ["/admin/logs", "Log Deteksi", "⚡", false],
-  ["/admin/audit", "Audit Trail", "☰", false],
-  ["/admin/users", "Pengguna & Risiko", "⚑", false],
+  [ADMIN_BASE, "Dashboard SOC", "◉", true],
+  [adminPath("owasp-lab"), "Lab OWASP", "⛨", false],
+  [adminPath("logs"), "Log Deteksi", "⚡", false],
+  [adminPath("audit"), "Audit Trail", "☰", false],
+  [adminPath("users"), "Pengguna & Risiko", "⚑", false],
 ];
 
 const STORE_LINKS = [
-  ["/admin/orders", "Pesanan", "▣", false],
-  ["/admin/products", "Produk Kopi", "☕", false],
-  ["/admin/categories", "Kategori", "▤", false],
+  [adminPath("orders"), "Pesanan", "▣", false],
+  [adminPath("products"), "Produk Kopi", "☕", false],
+  [adminPath("categories"), "Kategori", "▤", false],
 ];
 
 export default function AdminLayout() {
@@ -28,7 +29,7 @@ export default function AdminLayout() {
 
   const wsStatus = useMonitorSocket((evt) => {
     if (evt.label !== "SQLi") return;
-    if (!location.pathname.startsWith("/admin/logs")) {
+    if (!location.pathname.startsWith(adminPath("logs"))) {
       setUnreadSqli((n) => n + 1);
     }
     if (!alertsEnabled) return;
@@ -82,14 +83,14 @@ export default function AdminLayout() {
               key={to}
               to={to}
               end={end}
-              onClick={() => to === "/admin/logs" && setUnreadSqli(0)}
+              onClick={() => to === adminPath("logs") && setUnreadSqli(0)}
               className={navCls}
             >
               <span className="flex items-center gap-2">
                 <span className="text-xs opacity-80">{icon}</span>
                 <span>{label}</span>
               </span>
-              {to === "/admin/logs" && unreadSqli > 0 && (
+              {to === adminPath("logs") && unreadSqli > 0 && (
                 <span className="tabular rounded-full bg-red-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
                   {unreadSqli > 99 ? "99+" : unreadSqli}
                 </span>
@@ -171,7 +172,7 @@ export default function AdminLayout() {
                   {evt.username || `anonim (${evt.ip || "?"})`} · p={Number(evt.probability || 0).toFixed(2)}
                 </span>
                 <Link
-                  to={`/admin/logs?id=${evt.id}`}
+                  to={adminPath(`logs?id=${evt.id}`)}
                   onClick={() => setToasts((prev) => prev.filter((x) => x.id !== evt.id))}
                   className="shrink-0 font-semibold text-amber-300 hover:underline"
                 >

@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, fmtDate, rupiah } from "../../api";
 import { Badge, Card, Empty, LabelBadge, Select, SeverityBadge } from "../../components/ui";
+import { adminPath } from "../../config";
 import { useMonitorSocket } from "../../useMonitorSocket";
 
 const FEED_SIZE = 50;
@@ -190,7 +191,7 @@ export default function Dashboard() {
       {/* Store Operations Summary Strip */}
       {summary && (
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Link to="/admin/orders" className="block transition hover:-translate-y-0.5">
+          <Link to={adminPath("orders")} className="block transition hover:-translate-y-0.5">
             <Card className="p-3.5 hover:border-amber-700/30">
               <div className="flex items-center justify-between text-xs text-stone-500">
                 <span>Pendapatan Toko</span>
@@ -202,7 +203,7 @@ export default function Dashboard() {
               </div>
             </Card>
           </Link>
-          <Link to="/admin/products" className="block transition hover:-translate-y-0.5">
+          <Link to={adminPath("products")} className="block transition hover:-translate-y-0.5">
             <Card className="p-3.5 hover:border-amber-700/30">
               <div className="flex items-center justify-between text-xs text-stone-500">
                 <span>Katalog Produk</span>
@@ -214,7 +215,7 @@ export default function Dashboard() {
               </div>
             </Card>
           </Link>
-          <Link to="/admin/users" className="block transition hover:-translate-y-0.5">
+          <Link to={adminPath("users")} className="block transition hover:-translate-y-0.5">
             <Card className="p-3.5 hover:border-amber-700/30">
               <div className="flex items-center justify-between text-xs text-stone-500">
                 <span>Pengguna Terdaftar</span>
@@ -226,7 +227,7 @@ export default function Dashboard() {
               </div>
             </Card>
           </Link>
-          <Link to="/admin/owasp-lab" className="block transition hover:-translate-y-0.5">
+          <Link to={adminPath("owasp-lab")} className="block transition hover:-translate-y-0.5">
             <Card className="border-amber-400/40 bg-gradient-to-br from-[#2b180e] to-[#4a2815] p-3.5 text-amber-50">
               <div className="flex items-center justify-between text-xs text-amber-200/80">
                 <span>Lab Keamanan OWASP</span>
@@ -326,7 +327,7 @@ export default function Dashboard() {
                     <li key={ep.endpoint} className="text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <Link
-                          to={`/admin/logs?endpoint=${encodeURIComponent(ep.endpoint)}`}
+                          to={adminPath(`logs?endpoint=${encodeURIComponent(ep.endpoint)}`)}
                           className="truncate font-mono text-stone-700 hover:text-amber-800 hover:underline"
                         >
                           {ep.endpoint}
@@ -355,7 +356,7 @@ export default function Dashboard() {
                 <input type="checkbox" checked={onlySqli} onChange={(e) => setOnlySqli(e.target.checked)} />
                 Hanya SQLi
               </label>
-              <Link to="/admin/logs" className="text-xs font-medium text-amber-800 hover:underline">
+              <Link to={adminPath("logs")} className="text-xs font-medium text-amber-800 hover:underline">
                 Lihat semua →
               </Link>
             </div>
@@ -394,7 +395,7 @@ export default function Dashboard() {
                       </td>
                       <td className="whitespace-nowrap px-3 py-2 font-mono text-stone-600">{e.endpoint}</td>
                       <td className="max-w-[260px] px-3 py-2">
-                        <Link to={`/admin/logs?id=${e.id}`} className="line-clamp-2 break-all font-mono text-stone-800 hover:text-amber-800 hover:underline">
+                        <Link to={adminPath(`logs?id=${e.id}`)} className="line-clamp-2 break-all font-mono text-stone-800 hover:text-amber-800 hover:underline">
                           {e.raw_payload}
                         </Link>
                       </td>
@@ -424,7 +425,7 @@ export default function Dashboard() {
             </div>
             <div className="flex items-center gap-2">
               <Badge tone="green">✓ {posture.controls.length} Kontrol Aktif</Badge>
-              <Link to="/admin/audit" className="text-xs font-medium text-amber-800 hover:underline">
+              <Link to={adminPath("audit")} className="text-xs font-medium text-amber-800 hover:underline">
                 Audit Trail →
               </Link>
             </div>

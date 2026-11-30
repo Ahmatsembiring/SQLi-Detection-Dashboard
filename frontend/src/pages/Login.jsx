@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth";
 import GoogleAuthButton from "../components/GoogleAuthButton";
 import { Alert, Button, Card, Input } from "../components/ui";
+import { ADMIN_BASE } from "../config";
 
 export default function Login() {
   const { login } = useAuth();
@@ -19,7 +20,7 @@ export default function Login() {
     setError("");
     try {
       const user = await login(email, password);
-      navigate(location.state?.from || (user.role === "admin" ? "/admin" : "/"), { replace: true });
+      navigate(location.state?.from || (user.role === "admin" ? ADMIN_BASE : "/"), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -68,7 +69,7 @@ export default function Login() {
           <div className="mt-3">
             <GoogleAuthButton
               mode="signin"
-              onSuccess={(user) => navigate(location.state?.from || (user.role === "admin" ? "/admin" : "/"), { replace: true })}
+              onSuccess={(user) => navigate(location.state?.from || (user.role === "admin" ? ADMIN_BASE : "/"), { replace: true })}
               onError={setError}
             />
           </div>

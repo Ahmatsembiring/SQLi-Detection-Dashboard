@@ -335,7 +335,7 @@ def security_posture():
                 "id": "A01",
                 "name": "Broken Access Control",
                 "status": "active",
-                "detail": "RBAC (admin/user), per-resource ownership checks, least-privilege DB roles (shop vs detector).",
+                "detail": "RBAC (admin/user), per-resource ownership checks, hidden admin portal (/admin -> HTTP 404), least-privilege DB roles.",
             },
             {
                 "id": "A02",

@@ -74,7 +74,10 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_ADMIN_PATH: ${ADMIN_PORTAL_PATH:-/kpm-soc-9f4a}
     restart: unless-stopped
     cap_drop:
       - ALL

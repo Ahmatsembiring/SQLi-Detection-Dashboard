@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, getToken } from "../../api";
 import { Alert, Badge, Button, Card, Empty, Input, LabelBadge, Select, SeverityBadge } from "../../components/ui";
+import { adminPath } from "../../config";
 import { useMonitorSocket } from "../../useMonitorSocket";
 
 const TABS = [
@@ -424,7 +425,7 @@ export default function OwaspLab() {
                       </div>
                       <span className="tabular font-mono text-stone-500">p={e.probability.toFixed(2)} · {e.latency_ms} ms</span>
                     </div>
-                    <Link to={`/admin/logs?id=${e.id}`} className="block break-all font-mono text-stone-800 hover:text-amber-800">
+                    <Link to={adminPath(`logs?id=${e.id}`)} className="block break-all font-mono text-stone-800 hover:text-amber-800">
                       {e.raw_payload}
                     </Link>
                     <div className="text-[11px] text-stone-500">
