@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, fmtDate } from "../api";
+import { api, fmtDate, setToken } from "../api";
 import { useAuth } from "../auth";
 import { Alert, Badge, Button, Card, Input, Textarea } from "../components/ui";
 
@@ -107,9 +107,10 @@ export default function Profile() {
     setBusy(true);
     setMsg(null);
     try {
-      await api("/api/profile/password", { method: "POST", body: pw });
+      const res = await api("/api/profile/password", { method: "POST", body: pw });
+      if (res?.access_token) setToken(res.access_token);
       setPw({ old_password: "", new_password: "" });
-      setMsg({ tone: "green", text: "Password berhasil diganti." });
+      setMsg({ tone: "green", text: "Password berhasil diganti dan seluruh sesi di perangkat lain telah dicabut." });
     } catch (err) {
       setMsg({ tone: "red", text: err.message });
     } finally {
@@ -119,6 +120,19 @@ export default function Profile() {
 
   const handleLogout = async () => {
     await logout();
+    navigate("/");
+  };
+
+  const handleLogoutAll = async () => {
+    if (!confirm("Keluar dari semua perangkat dan cabut seluruh sesi aktif Anda?")) return;
+    setBusy(true);
+    try {
+      await api("/api/auth/logout-all", { method: "POST" });
+    } catch {
+      /* ignore */
+    }
+    setToken(null);
+    setUser(null);
     navigate("/");
   };
 
@@ -266,12 +280,17 @@ export default function Profile() {
       <Card className="border-red-200/80 bg-red-50/30 p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-stone-900">Keluar dari Akun</h2>
-            <p className="text-xs text-stone-600">Akhiri sesi login Anda di perangkat ini dengan aman.</p>
+            <h2 className="text-base font-semibold text-stone-900">Keluar &amp; Cabut Sesi</h2>
+            <p className="text-xs text-stone-600">Keluar akan langsung mencabut token sesi (OWASP A07) agar tidak dapat digunakan ulang.</p>
           </div>
-          <Button type="button" variant="danger" onClick={handleLogout} className="w-full sm:w-auto">
-            Keluar
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="secondary" disabled={busy} onClick={handleLogoutAll} className="w-full sm:w-auto">
+              Keluar Semua Perangkat
+            </Button>
+            <Button type="button" variant="danger" disabled={busy} onClick={handleLogout} className="w-full sm:w-auto">
+              Keluar
+            </Button>
+          </div>
         </div>
       </Card>
     </div>

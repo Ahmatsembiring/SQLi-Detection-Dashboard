@@ -43,7 +43,10 @@ export default function Products() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-xl font-bold">Produk</h1>
+        <div>
+          <h1 className="font-display text-2xl font-bold text-stone-900">Produk Kopi</h1>
+          <p className="text-sm text-stone-500">Kelola katalog biji kopi, alat seduh, stok, dan status ketersediaan.</p>
+        </div>
         <div className="flex gap-2">
           <form onSubmit={(e) => { e.preventDefault(); load(); }}><Input placeholder="Cari produk" value={q} onChange={(e) => setQ(e.target.value)} /></form>
           <Button onClick={() => setEditing(BLANK)}>+ Produk baru</Button>
@@ -53,25 +56,27 @@ export default function Products() {
       <Card className="overflow-x-auto">
         {!items ? <Spinner /> : (
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500">
+            <thead className="bg-amber-950/[0.04] text-xs text-stone-500">
               <tr>
-                <th className="px-3 py-2 font-medium">Nama</th>
-                <th className="px-3 py-2 font-medium">Kategori</th>
-                <th className="px-3 py-2 text-right font-medium">Harga</th>
-                <th className="px-3 py-2 text-right font-medium">Stok</th>
-                <th className="px-3 py-2 font-medium">Status</th>
-                <th className="px-3 py-2" />
+                <th className="px-3 py-2.5 font-medium">Nama</th>
+                <th className="px-3 py-2.5 font-medium">Kategori</th>
+                <th className="px-3 py-2.5 text-right font-medium">Harga</th>
+                <th className="px-3 py-2.5 text-right font-medium">Stok</th>
+                <th className="px-3 py-2.5 font-medium">Status</th>
+                <th className="px-3 py-2.5" />
               </tr>
             </thead>
             <tbody>
               {items.map((p) => (
-                <tr key={p.id} className="border-t border-slate-100">
-                  <td className="px-3 py-2 font-medium">{p.name}</td>
-                  <td className="px-3 py-2 text-slate-600">{p.category?.name || "–"}</td>
-                  <td className="px-3 py-2 text-right tabular">{rupiah(p.price)}</td>
-                  <td className="px-3 py-2 text-right tabular">{p.stock}</td>
-                  <td className="px-3 py-2">{p.is_active ? <Badge tone="green">● Aktif</Badge> : <Badge>○ Nonaktif</Badge>}</td>
-                  <td className="whitespace-nowrap px-3 py-2 text-right">
+                <tr key={p.id} className="border-t border-amber-950/10">
+                  <td className="px-3 py-2.5 font-medium text-stone-900">{p.name}</td>
+                  <td className="px-3 py-2.5 text-stone-600">{p.category?.name || "–"}</td>
+                  <td className="px-3 py-2.5 text-right tabular">{rupiah(p.price)}</td>
+                  <td className="px-3 py-2.5 text-right tabular">
+                    <span className={p.stock <= 5 ? "font-semibold text-red-700" : "text-stone-800"}>{p.stock}</span>
+                  </td>
+                  <td className="px-3 py-2.5">{p.is_active ? <Badge tone="green">● Aktif</Badge> : <Badge>○ Nonaktif</Badge>}</td>
+                  <td className="whitespace-nowrap px-3 py-2.5 text-right">
                     <Button size="sm" variant="secondary" onClick={() => setEditing({ ...p, category_id: p.category_id ?? "", image_url: p.image_url ?? "", description: p.description ?? "" })}>Ubah</Button>{" "}
                     <Button size="sm" variant="ghost" onClick={() => remove(p)}>Hapus</Button>
                   </td>

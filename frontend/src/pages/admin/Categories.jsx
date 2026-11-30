@@ -35,7 +35,10 @@ export default function Categories() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-bold">Kategori</h1>
+      <div>
+        <h1 className="font-display text-2xl font-bold text-stone-900">Kategori Menu</h1>
+        <p className="text-sm text-stone-500">Kelompokkan produk kopi dan peralatan seduh di katalog KopiAman.</p>
+      </div>
       <Card className="p-4">
         <form onSubmit={save} className="grid gap-3 md:grid-cols-[1fr_2fr_auto] md:items-end">
           <Input label="Nama" required maxLength={80} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
@@ -48,12 +51,12 @@ export default function Categories() {
         {error && <div className="mt-3"><Alert>{error}</Alert></div>}
       </Card>
       <Card>
-        <ul className="divide-y divide-slate-100">
+        <ul className="divide-y divide-amber-950/10">
           {items.map((c) => (
             <li key={c.id} className="flex items-center justify-between gap-2 px-4 py-3">
               <div>
-                <div className="font-medium">{c.name}</div>
-                <div className="text-xs text-slate-500">{c.description}</div>
+                <div className="font-medium text-stone-900">{c.name}</div>
+                <div className="text-xs text-stone-500">{c.description}</div>
               </div>
               <div className="flex gap-2">
                 <Button size="sm" variant="secondary" onClick={() => { setEditId(c.id); setForm({ name: c.name, description: c.description || "" }); }}>Ubah</Button>

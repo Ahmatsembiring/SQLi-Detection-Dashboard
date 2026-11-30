@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 /* Small set of UI primitives (Tailwind). shadcn/ui was skipped on purpose: a handful of
    components is enough here and avoids extra setup that does not serve the thesis. */
 
@@ -111,11 +113,42 @@ export function Alert({ tone = "red", children }) {
 }
 
 export function Spinner() {
-  return <div className="py-10 text-center text-sm text-slate-500">Memuat…</div>;
+  return (
+    <div className="flex items-center justify-center gap-2 py-10 text-sm text-stone-500">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-amber-700/30 border-t-amber-800" />
+      <span>Memuat…</span>
+    </div>
+  );
+}
+
+export function Skeleton({ className }) {
+  return <div className={cx("animate-pulse rounded-xl bg-amber-950/10", className)} aria-hidden="true" />;
+}
+
+export function CopyButton({ text, label = "Salin" }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(String(text ?? ""));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* clipboard blocked */
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={copy}
+      className="rounded-md border border-stone-300 bg-white px-2 py-0.5 text-[11px] font-medium text-stone-700 transition hover:bg-stone-100"
+    >
+      {copied ? "✓ Tersalin" : label}
+    </button>
+  );
 }
 
 export function Empty({ children }) {
-  return <div className="py-10 text-center text-sm text-slate-500">{children}</div>;
+  return <div className="py-10 text-center text-sm text-stone-500">{children}</div>;
 }
 
 export function Modal({ open, onClose, title, children, wide }) {
@@ -139,7 +172,7 @@ export function Modal({ open, onClose, title, children, wide }) {
   );
 }
 
-export function Pagination({ page, size, total, onPage }) {
+export function Pagination({ page, size, total, onPage, itemLabel = "produk kopi" }) {
   const pages = Math.max(1, Math.ceil(total / size));
   const from = total === 0 ? 0 : (page - 1) * size + 1;
   const to = Math.min(page * size, total);
@@ -153,7 +186,7 @@ export function Pagination({ page, size, total, onPage }) {
     <div className="mt-4 flex flex-col items-center gap-3 rounded-2xl border border-amber-950/10 bg-[#fffdf9]/80 px-4 py-4 shadow-[0_6px_20px_rgba(45,26,14,0.05)] backdrop-blur-sm sm:flex-row sm:justify-between">
       <span className="tabular text-xs text-stone-600">
         Menampilkan <span className="font-semibold text-stone-900">{from}–{to}</span> dari{" "}
-        <span className="font-semibold text-stone-900">{total}</span> produk kopi
+        <span className="font-semibold text-stone-900">{total}</span> {itemLabel}
       </span>
       <div className="flex items-center gap-1.5">
         <button type="button" className={navBtn} disabled={page <= 1} onClick={() => go(page - 1)} aria-label="Halaman sebelumnya">

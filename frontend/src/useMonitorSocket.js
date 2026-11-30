@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { getToken } from "./api";
+import { api, getToken } from "./api";
 
-/** Subscribes to /ws/monitor and calls onDetection for every new classified input.
- *  Reconnects with backoff; sends a keep-alive ping every 25 s. */
+/** Subscribes to /ws/monitor using a single-use short-lived ticket (OWASP A07: keeps JWT out of URLs).
+ *  Reconnects with exponential backoff and sends a keep-alive ping every 25 s. */
 export function useMonitorSocket(onDetection) {
   const [status, setStatus] = useState("connecting");
   const handler = useRef(onDetection);
@@ -15,10 +15,30 @@ export function useMonitorSocket(onDetection) {
     let attempts = 0;
     let closed = false;
 
-    const connect = () => {
-      const proto = window.location.protocol === "https:" ? "wss" : "ws";
-      ws = new WebSocket(`${proto}://${window.location.host}/ws/monitor?token=${encodeURIComponent(getToken() || "")}`);
+    const scheduleRetry = () => {
+      if (closed) return;
+      setStatus("offline");
+      retry = setTimeout(connect, Math.min(10000, 1000 * 2 ** attempts++));
+    };
+
+    const connect = async () => {
+      if (closed || !getToken()) {
+        setStatus("offline");
+        return;
+      }
       setStatus("connecting");
+      let query;
+      try {
+        const res = await api("/api/monitor/ws-ticket", { method: "POST" });
+        query = `ticket=${encodeURIComponent(res.ticket)}`;
+      } catch {
+        scheduleRetry();
+        return;
+      }
+      if (closed) return;
+
+      const proto = window.location.protocol === "https:" ? "wss" : "ws";
+      ws = new WebSocket(`${proto}://${window.location.host}/ws/monitor?${query}`);
       ws.onopen = () => {
         attempts = 0;
         setStatus("live");
@@ -34,11 +54,10 @@ export function useMonitorSocket(onDetection) {
       };
       ws.onclose = () => {
         clearInterval(ping);
-        if (closed) return;
-        setStatus("offline");
-        retry = setTimeout(connect, Math.min(10000, 1000 * 2 ** attempts++));
+        scheduleRetry();
       };
     };
+
     connect();
     return () => {
       closed = true;

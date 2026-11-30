@@ -3,6 +3,7 @@ import { useAuth } from "./auth";
 import Layout from "./components/Layout";
 import { Spinner } from "./components/ui";
 import AdminLayout from "./pages/admin/AdminLayout";
+import AuditLogs from "./pages/admin/AuditLogs";
 import AdminCategories from "./pages/admin/Categories";
 import Dashboard from "./pages/admin/Dashboard";
 import AdminLogs from "./pages/admin/Logs";
@@ -43,6 +44,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="owasp-lab" element={<OwaspLab />} />
         <Route path="logs" element={<AdminLogs />} />
+        <Route path="audit" element={<AuditLogs />} />
         <Route path="users" element={<AdminUsers />} />
         <Route path="products" element={<AdminProducts />} />
         <Route path="categories" element={<AdminCategories />} />

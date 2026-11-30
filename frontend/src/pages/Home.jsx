@@ -3,13 +3,40 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, rupiah } from "../api";
 import { useAuth } from "../auth";
 import { useCart } from "../cart";
-import { Alert, Button, Card, Empty, Pagination, ProductImage, Select, Spinner } from "../components/ui";
+import { Alert, Button, Card, Empty, Pagination, ProductImage, Select, Skeleton } from "../components/ui";
+
+const PRICE_RANGES = {
+  "": [undefined, undefined],
+  under60: [undefined, 60000],
+  mid: [60000, 120000],
+  over120: [120000, undefined],
+};
+
+function CatalogSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+      {Array.from({ length: 10 }, (_, i) => (
+        <Card key={i} className="overflow-hidden">
+          <Skeleton className="aspect-[4/3] w-full rounded-none" />
+          <div className="space-y-2 p-3">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-3 w-28" />
+          </div>
+        </Card>
+      ))}
+    </div>
+  );
+}
 
 export default function Home() {
   const [params, setParams] = useSearchParams();
   const q = params.get("q") || "";
   const categoryId = params.get("category") || "";
   const sort = params.get("sort") || "newest";
+  const priceBand = params.get("price") || "";
+  const inStock = params.get("in_stock") === "true";
   const page = Number(params.get("page") || 1);
 
   const [query, setQuery] = useState(q);
@@ -26,10 +53,22 @@ export default function Home() {
 
   useEffect(() => {
     setData(null);
-    api("/api/products", { params: { q, category_id: categoryId, sort, page, size: 20 } })
+    const [min_price, max_price] = PRICE_RANGES[priceBand] || [undefined, undefined];
+    api("/api/products", {
+      params: {
+        q,
+        category_id: categoryId,
+        min_price,
+        max_price,
+        in_stock: inStock ? "true" : undefined,
+        sort,
+        page,
+        size: 20,
+      },
+    })
       .then(setData)
       .catch((e) => setError(e.message));
-  }, [q, categoryId, sort, page]);
+  }, [q, categoryId, priceBand, inStock, sort, page]);
 
   const update = (patch) => {
     const next = new URLSearchParams(params);
@@ -42,11 +81,13 @@ export default function Home() {
     try {
       await add(p.id);
       setToast(`${p.name} ditambahkan ke keranjang`);
-      setTimeout(() => setToast(""), 2000);
+      setTimeout(() => setToast(""), 2400);
     } catch (e) {
       setError(e.message);
     }
   };
+
+  const hasFilters = Boolean(q || categoryId || priceBand || inStock);
 
   return (
     <div className="w-full">
@@ -100,114 +141,153 @@ export default function Home() {
       </section>
 
       <div className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Card className="p-3.5">
+            <div className="text-xs font-bold text-amber-900">Roasting Segar Mingguan</div>
+            <p className="mt-0.5 text-xs text-stone-600">Setiap batch dipanggang terbatas dan dikemas dengan one-way valve bag.</p>
+          </Card>
+          <Card className="p-3.5">
+            <div className="text-xs font-bold text-amber-900">Biji Pilihan Nusantara</div>
+            <p className="mt-0.5 text-xs text-stone-600">Langsung dari petani Aceh Gayo, Toraja, Flores, Kintamani, hingga Lampung.</p>
+          </Card>
+          <Card className="p-3.5">
+            <div className="text-xs font-bold text-amber-900">Keamanan OWASP &amp; Monitoring</div>
+            <p className="mt-0.5 text-xs text-stone-600">Seluruh input publik &amp; transaksi terlindungi ORM dan dipantau real-time.</p>
+          </Card>
+        </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Card className="p-3.5">
-          <div className="text-xs font-bold text-amber-900">Roasting Segar Mingguan</div>
-          <p className="mt-0.5 text-xs text-stone-600">Setiap batch dipanggang terbatas dan dikemas dengan one-way valve bag.</p>
-        </Card>
-        <Card className="p-3.5">
-          <div className="text-xs font-bold text-amber-900">Biji Pilihan Nusantara</div>
-          <p className="mt-0.5 text-xs text-stone-600">Langsung dari petani Aceh Gayo, Toraja, Flores, Kintamani, hingga Lampung.</p>
-        </Card>
-        <Card className="p-3.5">
-          <div className="text-xs font-bold text-amber-900">Keamanan OWASP &amp; Monitoring</div>
-          <p className="mt-0.5 text-xs text-stone-600">Seluruh input publik &amp; transaksi terlindungi ORM dan dipantau real-time.</p>
-        </Card>
-      </section>
-
-      {categories.length > 0 && (
-        <div className="-mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
-          <button
-            type="button"
-            onClick={() => update({ category: "" })}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-              !categoryId ? "bg-amber-800 text-amber-50" : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
-            }`}
-          >
-            Semua Menu
-          </button>
-          {categories.map((c) => (
+        {categories.length > 0 && (
+          <div className="-mx-1 flex flex-nowrap gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible">
             <button
-              key={c.id}
               type="button"
-              onClick={() => update({ category: String(c.id) })}
+              onClick={() => update({ category: "" })}
               className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
-                String(categoryId) === String(c.id)
-                  ? "bg-amber-800 text-amber-50"
-                  : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                !categoryId ? "bg-amber-800 text-amber-50 shadow-sm" : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
               }`}
             >
-              {c.name}
+              Semua Menu
             </button>
-          ))}
-        </div>
-      )}
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => update({ category: String(c.id) })}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                  String(categoryId) === String(c.id)
+                    ? "bg-amber-800 text-amber-50 shadow-sm"
+                    : "border border-stone-200 bg-white text-stone-700 hover:bg-stone-50"
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+        )}
 
-      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
-        <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
-          <div className="w-full sm:w-56">
-            <Select label="Kategori" value={categoryId} onChange={(e) => update({ category: e.target.value })}>
-              <option value="">Semua kategori</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </Select>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-end">
+            <div className="w-full sm:w-48">
+              <Select label="Rentang Harga" value={priceBand} onChange={(e) => update({ price: e.target.value })}>
+                <option value="">Semua harga</option>
+                <option value="under60">Di bawah Rp 60.000</option>
+                <option value="mid">Rp 60.000 – Rp 120.000</option>
+                <option value="over120">Di atas Rp 120.000</option>
+              </Select>
+            </div>
+            <div className="w-full sm:w-44">
+              <Select label="Urutkan" value={sort} onChange={(e) => update({ sort: e.target.value })}>
+                <option value="newest">Terbaru</option>
+                <option value="price_asc">Harga terendah</option>
+                <option value="price_desc">Harga tertinggi</option>
+                <option value="name">Nama A–Z</option>
+              </Select>
+            </div>
+            <label className="col-span-2 flex cursor-pointer items-center gap-2 rounded-lg border border-stone-300 bg-white px-3 py-2 text-xs font-medium text-stone-700 sm:col-span-1">
+              <input
+                type="checkbox"
+                checked={inStock}
+                onChange={(e) => update({ in_stock: e.target.checked ? "true" : "" })}
+              />
+              Hanya stok tersedia
+            </label>
           </div>
-          <div className="w-full sm:w-48">
-            <Select label="Urutkan" value={sort} onChange={(e) => update({ sort: e.target.value })}>
-              <option value="newest">Terbaru</option>
-              <option value="price_asc">Harga terendah</option>
-              <option value="price_desc">Harga tertinggi</option>
-              <option value="name">Nama A–Z</option>
-            </Select>
-          </div>
+
+          {hasFilters && (
+            <div className="flex items-center gap-2 pb-1 text-sm text-stone-600">
+              {q && (
+                <span>
+                  Hasil untuk “<span className="font-medium text-stone-900">{q}</span>”
+                </span>
+              )}
+              <button
+                type="button"
+                className="text-xs font-semibold text-amber-800 hover:underline"
+                onClick={() => {
+                  setQuery("");
+                  setParams({});
+                }}
+              >
+                Reset semua filter
+              </button>
+            </div>
+          )}
         </div>
-        {q && (
-          <p className="pb-2 text-sm text-stone-600">
-            Hasil untuk “<span className="font-medium">{q}</span>” ·{" "}
-            <button className="text-amber-800 hover:underline" onClick={() => { setQuery(""); update({ q: "" }); }}>hapus</button>
-          </p>
+
+        {error && <Alert>{error}</Alert>}
+
+        {!data ? (
+          <CatalogSkeleton />
+        ) : data.items.length === 0 ? (
+          <Empty>Produk kopi tidak ditemukan untuk kriteria pencarian ini.</Empty>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+              {data.items.map((p, idx) => (
+                <Card
+                  key={p.id}
+                  style={{ animationDelay: `${Math.min(idx * 40, 320)}ms` }}
+                  className="animate-fade-up group flex flex-col overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(45,26,14,0.14)]"
+                >
+                  <Link to={`/products/${p.id}`} className="relative block">
+                    <ProductImage product={p} className="aspect-[4/3] w-full" />
+                    {p.stock === 0 ? (
+                      <span className="absolute top-2 left-2 rounded-full bg-stone-900/85 px-2.5 py-0.5 text-[10px] font-semibold text-stone-100 backdrop-blur-sm">
+                        Stok Habis
+                      </span>
+                    ) : p.stock <= 5 ? (
+                      <span className="absolute top-2 left-2 rounded-full bg-amber-600/95 px-2.5 py-0.5 text-[10px] font-semibold text-amber-50 backdrop-blur-sm">
+                        Sisa {p.stock}
+                      </span>
+                    ) : null}
+                  </Link>
+                  <div className="flex flex-1 flex-col p-3">
+                    <span className="text-[11px] font-medium text-amber-800">{p.category?.name}</span>
+                    <Link to={`/products/${p.id}`} className="mt-0.5 line-clamp-2 text-sm font-semibold text-stone-900 hover:text-amber-800">
+                      {p.name}
+                    </Link>
+                    <div className="mt-1.5 text-sm font-bold text-stone-900 tabular">{rupiah(p.price)}</div>
+                    <div className="mt-0.5 text-[11px] text-stone-500">
+                      {p.avg_rating ? `★ ${p.avg_rating.toFixed(1)} (${p.review_count})` : "Belum ada ulasan"} · stok {p.stock}
+                    </div>
+                    {user?.role === "user" && (
+                      <Button size="sm" className="mt-auto mt-2.5 w-full" disabled={p.stock === 0} onClick={() => addToCart(p)}>
+                        {p.stock === 0 ? "Stok habis" : "+ Keranjang"}
+                      </Button>
+                    )}
+                  </div>
+                </Card>
+              ))}
+            </div>
+            <Pagination page={page} size={data.size} total={data.total} onPage={(n) => update({ page: String(n) })} />
+          </>
         )}
       </div>
 
-      {error && <Alert>{error}</Alert>}
-      {toast && <Alert tone="green">{toast}</Alert>}
-
-      {!data ? (
-        <Spinner />
-      ) : data.items.length === 0 ? (
-        <Empty>Produk kopi tidak ditemukan.</Empty>
-      ) : (
-        <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-            {data.items.map((p, idx) => (
-              <Card
-                key={p.id}
-                style={{ animationDelay: `${Math.min(idx * 45, 360)}ms` }}
-                className="animate-fade-up group flex flex-col overflow-hidden transition duration-300 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(45,26,14,0.14)]"
-              >
-                <Link to={`/products/${p.id}`}>
-                  <ProductImage product={p} className="aspect-[4/3] w-full" />
-                </Link>
-                <div className="flex flex-1 flex-col p-3">
-                  <span className="text-[11px] font-medium text-amber-800">{p.category?.name}</span>
-                  <Link to={`/products/${p.id}`} className="mt-0.5 line-clamp-2 text-sm font-semibold text-stone-900 hover:text-amber-800">{p.name}</Link>
-                  <div className="mt-1.5 text-sm font-bold text-stone-900">{rupiah(p.price)}</div>
-                  <div className="mt-0.5 text-[11px] text-stone-500">
-                    {p.avg_rating ? `★ ${p.avg_rating.toFixed(1)} (${p.review_count})` : "Belum ada ulasan"} · stok {p.stock}
-                  </div>
-                  {user?.role === "user" && (
-                    <Button size="sm" className="mt-auto mt-2.5 w-full" disabled={p.stock === 0} onClick={() => addToCart(p)}>
-                      {p.stock === 0 ? "Stok habis" : "+ Keranjang"}
-                    </Button>
-                  )}
-                </div>
-              </Card>
-            ))}
-          </div>
-          <Pagination page={page} size={data.size} total={data.total} onPage={(n) => update({ page: String(n) })} />
-        </>
+      {toast && (
+        <div className="animate-fade-up fixed right-4 bottom-4 z-50 rounded-xl border border-emerald-300/60 bg-[#1e120b]/95 px-4 py-3 text-xs font-medium text-amber-50 shadow-2xl backdrop-blur-md">
+          ✓ {toast}
+        </div>
       )}
-      </div>
     </div>
   );
 }
