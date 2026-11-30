@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..db import get_db
-from ..deps import get_current_user
+from ..deps import get_current_token_payload, get_current_user
 from ..models import User
 from ..request_context import current_actor
 from ..schemas import GoogleAuthIn, LoginIn, RegisterIn, TokenOut, UserOut
@@ -14,6 +14,7 @@ from ..security import (
     auth_rate_limiter,
     create_access_token,
     hash_password,
+    token_denylist,
     verify_google_id_token,
     verify_password,
 )
@@ -37,7 +38,7 @@ def _enforce_rate_limit(scope: str) -> None:
 
 
 def _token_response(user: User) -> TokenOut:
-    token, session_id = create_access_token(user.id, user.role)
+    token, session_id = create_access_token(user.id, user.role, user.token_version)
     actor = current_actor.get()
     if actor is not None:
         actor.user_id, actor.session_id = user.id, session_id
@@ -115,8 +116,25 @@ def google_auth(body: GoogleAuthIn, db: Session = Depends(get_db)):
 
 
 @router.post("/logout", status_code=204)
-def logout(_: User = Depends(get_current_user)):
-    # JWTs are stateless; the client discards the token. Endpoint exists for symmetry/auditing.
+def logout(
+    _: User = Depends(get_current_user),
+    token_payload: dict = Depends(get_current_token_payload),
+):
+    # OWASP A07: immediately revoke this JWT's jti so a leaked token cannot be reused after logout.
+    token_denylist.revoke(token_payload.get("jti"), token_payload.get("exp"))
+    return None
+
+
+@router.post("/logout-all", status_code=204)
+def logout_all(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    token_payload: dict = Depends(get_current_token_payload),
+):
+    """Invalidate every active session/JWT issued for this user across all devices."""
+    user.token_version += 1
+    token_denylist.revoke(token_payload.get("jti"), token_payload.get("exp"))
+    db.commit()
     return None
 
 

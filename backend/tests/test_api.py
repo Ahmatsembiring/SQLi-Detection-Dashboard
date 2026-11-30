@@ -205,3 +205,82 @@ def test_google_auth_register_and_login(client, monkeypatch):
 
     monkeypatch.setattr(auth_router, "verify_google_id_token", _fail)
     assert client.post("/api/auth/google", json={"credential": "bad-google-id-token-payload"}).status_code == 401
+
+
+def test_logout_revokes_token_and_password_change_rotates_sessions(client):
+    r1 = client.post("/api/auth/login", json={"email": "budi@test.id", "password": "Password123!"})
+    h1 = {"Authorization": f"Bearer {r1.json()['access_token']}"}
+    r2 = client.post("/api/auth/login", json={"email": "budi@test.id", "password": "Password123!"})
+    h2 = {"Authorization": f"Bearer {r2.json()['access_token']}"}
+
+    # Logout revokes only h1
+    assert client.post("/api/auth/logout", headers=h1).status_code == 204
+    assert client.get("/api/auth/me", headers=h1).status_code == 401
+    assert client.get("/api/auth/me", headers=h2).status_code == 200
+
+    # Password change rotates token_version -> invalidates h2, returns new valid token h3
+    cp = client.post(
+        "/api/profile/password",
+        json={"old_password": "Password123!", "new_password": "NewPassword456!"},
+        headers=h2,
+    )
+    assert cp.status_code == 200
+    h3 = {"Authorization": f"Bearer {cp.json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=h2).status_code == 401
+    assert client.get("/api/auth/me", headers=h3).status_code == 200
+
+    # Logout-all invalidates h3 too
+    assert client.post("/api/auth/logout-all", headers=h3).status_code == 204
+    assert client.get("/api/auth/me", headers=h3).status_code == 401
+
+
+def test_ws_ticket_one_time_and_admin_only(client, admin_headers, user_headers):
+    from app.security import ws_ticket_store
+
+    assert client.post("/api/monitor/ws-ticket", headers=user_headers).status_code == 403
+    r = client.post("/api/monitor/ws-ticket", headers=admin_headers)
+    assert r.status_code == 200
+    ticket = r.json()["ticket"]
+    assert ws_ticket_store.consume(ticket) == 1
+    # Ticket is single-use
+    assert ws_ticket_store.consume(ticket) is None
+
+
+def test_order_pay_admin_cancel_restores_stock_and_audit_logs(client, admin_headers, user_headers):
+    client.post("/api/cart", json={"product_id": 2, "quantity": 2}, headers=user_headers)
+    order = client.post(
+        "/api/orders",
+        json={"shipping_address": "Jl. Kartini No. 12, Bandar Lampung"},
+        headers=user_headers,
+    ).json()
+    assert client.get("/api/products/2").json()["stock"] == 0
+
+    # User simulates payment confirmation
+    paid = client.post(f"/api/orders/{order['id']}/pay", headers=user_headers)
+    assert paid.status_code == 200 and paid.json()["status"] == "paid"
+
+    # Admin cancels order -> stock restored to 2, cannot reopen
+    cancelled = client.patch(f"/api/admin/orders/{order['id']}", json={"status": "cancelled"}, headers=admin_headers)
+    assert cancelled.status_code == 200 and cancelled.json()["status"] == "cancelled"
+    assert client.get("/api/products/2").json()["stock"] == 2
+    assert client.patch(f"/api/admin/orders/{order['id']}", json={"status": "paid"}, headers=admin_headers).status_code == 400
+
+    # Audit log recorded the status change
+    audits = client.get("/api/monitor/audit-logs", headers=admin_headers).json()
+    assert audits["total"] >= 1
+    assert any(a["action"] == "order.status" and a["target_id"] == str(order["id"]) for a in audits["items"])
+
+
+def test_catalog_price_stock_filters_and_review_delete(client, user_headers, admin_headers):
+    # Price filter: Kaos=59000, Kemeja=149000
+    r = client.get("/api/products", params={"min_price": 100000, "max_price": 200000, "in_stock": "true"})
+    assert r.status_code == 200 and r.json()["total"] == 1
+    assert r.json()["items"][0]["name"] == "Kemeja Flanel"
+
+    rev = client.post("/api/products/1/reviews", json={"rating": 4, "comment": "Enak banget"}, headers=user_headers).json()
+    assert client.delete(f"/api/products/1/reviews/{rev['id']}", headers=user_headers).status_code == 204
+    assert client.get("/api/products/1/reviews").json() == []
+
+    # Enriched monitoring stats fields exist
+    st = client.get("/api/monitor/stats", headers=admin_headers).json()
+    assert "severity_counts" in st and "top_endpoints" in st and "anonymous_offenders" in st and "pipeline_health" in st

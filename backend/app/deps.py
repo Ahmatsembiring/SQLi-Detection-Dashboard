@@ -8,17 +8,25 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .models import User
 from .request_context import current_actor
-from .security import decode_token
+from .security import decode_token, token_denylist
 
 _bearer = HTTPBearer(auto_error=False)
 
 
-def _resolve_user(token: str, db: Session) -> User:
+def _decode_and_check(token: str) -> dict:
     try:
         payload = decode_token(token)
-        user_id = int(payload["sub"])
+        int(payload["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token")
+    if token_denylist.is_revoked(payload.get("jti")):
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Token has been revoked")
+    return payload
+
+
+def _resolve_user(token: str, db: Session) -> User:
+    payload = _decode_and_check(token)
+    user_id = int(payload["sub"])
 
     # Tag the actor *before* querying, so even this lookup is attributed to the user.
     actor = current_actor.get()
@@ -30,7 +38,18 @@ def _resolve_user(token: str, db: Session) -> User:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
     if user.status != "active":
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Account suspended")
+    token_ver = payload.get("tv")
+    if token_ver is not None and int(token_ver) != user.token_version:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Session invalidated; please log in again")
     return user
+
+
+def get_current_token_payload(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> dict:
+    if creds is None:
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
+    return _decode_and_check(creds.credentials)
 
 
 def get_current_user(

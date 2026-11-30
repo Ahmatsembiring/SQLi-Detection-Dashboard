@@ -8,9 +8,10 @@ from sqlalchemy.orm import Session, joinedload, selectinload
 from ..db import get_db
 from ..deps import get_current_user
 from ..models import CartItem, Order, OrderItem, Product, User
+from ..request_context import current_actor
 from ..schemas import (CartIn, CartItemOut, CartQty, CheckoutIn, OrderOut, PasswordChange, ProfileUpdate,
-                       UserOut)
-from ..security import hash_password, verify_password
+                       TokenOut, UserOut)
+from ..security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api", tags=["shop"])
 
@@ -101,6 +102,19 @@ def my_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(
     return order
 
 
+@router.post("/orders/{order_id}/pay", response_model=OrderOut)
+def pay_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Simulate customer payment confirmation so a pending order progresses cleanly to paid."""
+    order = db.scalar(select(Order).options(selectinload(Order.items)).where(Order.id == order_id))
+    if order is None or order.user_id != user.id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    if order.status != "pending":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only pending orders can be paid")
+    order.status = "paid"
+    db.commit()
+    return order
+
+
 @router.post("/orders/{order_id}/cancel", response_model=OrderOut)
 def cancel_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     order = db.scalar(select(Order).options(selectinload(Order.items)).where(Order.id == order_id))
@@ -108,8 +122,13 @@ def cancel_order(order_id: int, db: Session = Depends(get_db), user: User = Depe
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
     if order.status != "pending":
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Only pending orders can be cancelled")
+    pids = [it.product_id for it in order.items if it.product_id is not None]
+    products = (
+        {p.id: p for p in db.scalars(select(Product).where(Product.id.in_(pids)).with_for_update())}
+        if pids else {}
+    )
     for it in order.items:
-        if it.product_id and (p := db.get(Product, it.product_id)):
+        if it.product_id and (p := products.get(it.product_id)):
             p.stock += it.quantity
     order.status = "cancelled"
     db.commit()
@@ -129,9 +148,16 @@ def update_profile(body: ProfileUpdate, db: Session = Depends(get_db), user: Use
     return user
 
 
-@router.post("/profile/password", status_code=204)
+@router.post("/profile/password", response_model=TokenOut)
 def change_password(body: PasswordChange, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     if not verify_password(body.old_password, user.password_hash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Old password is incorrect")
     user.password_hash = hash_password(body.new_password)
+    # OWASP ASVS 3.3: rotate session version so all other devices are logged out immediately.
+    user.token_version += 1
     db.commit()
+    token, session_id = create_access_token(user.id, user.role, user.token_version)
+    actor = current_actor.get()
+    if actor is not None:
+        actor.user_id, actor.session_id = user.id, session_id
+    return TokenOut(access_token=token, user=UserOut.model_validate(user))

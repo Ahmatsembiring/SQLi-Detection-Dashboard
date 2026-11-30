@@ -56,6 +56,7 @@ class SecurityHeadersMiddleware:
         (b"referrer-policy", b"strict-origin-when-cross-origin"),
         (b"permissions-policy", b"camera=(), microphone=(), geolocation=(), payment=()"),
         (b"cross-origin-opener-policy", b"same-origin"),
+        (b"cross-origin-resource-policy", b"same-origin"),
     ]
 
     def __init__(self, app):
@@ -81,6 +82,12 @@ class SecurityHeadersMiddleware:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    s = get_settings()
+    if s.jwt_secret == "change-me-in-production" or len(s.jwt_secret) < 32:
+        logging.getLogger("security").warning(
+            "OWASP A02/A05 WARNING: JWT_SECRET is default or shorter than 32 characters. "
+            "Set a strong random JWT_SECRET in .env before deploying."
+        )
     task = asyncio.create_task(listen_forever())
     yield
     task.cancel()

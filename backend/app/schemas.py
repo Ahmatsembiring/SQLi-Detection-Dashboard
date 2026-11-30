@@ -244,3 +244,28 @@ class AttackLogPage(BaseModel):
 
 class FalsePositiveIn(BaseModel):
     is_false_positive: bool = True
+
+
+class WsTicketOut(BaseModel):
+    ticket: str
+    expires_in: int
+
+
+class AuditLogOut(ORM):
+    id: int
+    created_at: datetime
+    admin_id: int | None
+    admin_name: str | None = None
+    admin_email: str | None = None
+    action: str
+    target_type: str
+    target_id: str | None = None
+    detail: str | None = None
+    ip: str | None = None
+
+
+class AuditLogPage(BaseModel):
+    items: list[AuditLogOut]
+    total: int
+    page: int
+    size: int

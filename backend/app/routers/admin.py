@@ -4,6 +4,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, joinedload, selectinload
 
+from ..audit import record_audit
 from ..db import get_db
 from ..deps import require_admin
 from ..models import Category, Order, Product, User
@@ -104,12 +105,27 @@ def all_orders(status_filter: str | None = Query(None, alias="status"), db: Sess
 
 
 @router.patch("/orders/{order_id}", response_model=AdminOrderOut)
-def set_order_status(order_id: int, body: OrderStatusIn, db: Session = Depends(get_db)):
+def set_order_status(order_id: int, body: OrderStatusIn, db: Session = Depends(get_db),
+                     admin: User = Depends(require_admin)):
     order = db.scalar(select(Order).options(selectinload(Order.items), joinedload(Order.user))
                       .where(Order.id == order_id))
     if order is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Order not found")
+    prev = order.status
+    if prev == "cancelled" and body.status != "cancelled":
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Cannot reopen a cancelled order")
+    if prev != "cancelled" and body.status == "cancelled":
+        pids = [it.product_id for it in order.items if it.product_id is not None]
+        products = (
+            {p.id: p for p in db.scalars(select(Product).where(Product.id.in_(pids)).with_for_update())}
+            if pids else {}
+        )
+        for it in order.items:
+            if it.product_id and (p := products.get(it.product_id)):
+                p.stock += it.quantity
     order.status = body.status
+    if prev != body.status:
+        record_audit(db, admin.id, "order.status", "order", order.id, f"{prev} -> {body.status}")
     db.commit()
     return _admin_order(order)
 
@@ -131,7 +147,12 @@ def set_user_status(user_id: int, body: UserStatusIn, db: Session = Depends(get_
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     if user.id == admin.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot suspend yourself")
+    prev = user.status
     user.status = body.status
+    if body.status == "suspended":
+        user.token_version += 1
+    if prev != body.status:
+        record_audit(db, admin.id, "user.status", "user", user.id, f"{user.email}: {prev} -> {body.status}")
     db.commit()
     return user
 
@@ -143,7 +164,11 @@ def set_user_role(user_id: int, body: UserRoleIn, db: Session = Depends(get_db),
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
     if user.id == admin.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot change your own role")
+    prev = user.role
     user.role = body.role
+    if prev != body.role:
+        user.token_version += 1
+        record_audit(db, admin.id, "user.role", "user", user.id, f"{user.email}: {prev} -> {body.role}")
     db.commit()
     return user
 
@@ -152,8 +177,11 @@ def set_user_role(user_id: int, body: UserRoleIn, db: Session = Depends(get_db),
 def store_summary(db: Session = Depends(get_db)):
     return {
         "users": db.scalar(select(func.count(User.id))),
+        "suspended_users": db.scalar(select(func.count(User.id)).where(User.status == "suspended")),
         "products": db.scalar(select(func.count(Product.id))),
+        "low_stock_products": db.scalar(select(func.count(Product.id)).where(Product.is_active.is_(True), Product.stock <= 5)),
         "orders": db.scalar(select(func.count(Order.id))),
+        "pending_orders": db.scalar(select(func.count(Order.id)).where(Order.status == "pending")),
         "revenue": float(db.scalar(select(func.coalesce(func.sum(Order.total), 0))
                                    .where(Order.status.in_(["paid", "shipped", "completed"])))),
     }

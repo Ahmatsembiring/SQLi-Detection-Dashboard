@@ -13,12 +13,14 @@ from sqlalchemy import event  # noqa: E402
 from app.db import Base, SessionLocal, engine  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Category, Product, User  # noqa: E402
-from app.security import auth_rate_limiter, hash_password  # noqa: E402
+from app.security import auth_rate_limiter, hash_password, token_denylist, ws_ticket_store  # noqa: E402
 
 
 @pytest.fixture(autouse=True)
 def fresh_db():
     auth_rate_limiter.reset()
+    token_denylist.reset()
+    ws_ticket_store.reset()
     Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     with SessionLocal() as db:
